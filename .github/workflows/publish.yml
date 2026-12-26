@@ -6,7 +6,7 @@ on:
     branches: [main]
   schedule:
     # every day at 4:00 -- ready for my morning coffee
-    # cheks compatibility with blackjax-nightly
+    # checks compatibility with the main branch of blackjax
     - cron: '0 4 * * *'
   workflow_dispatch:
 
@@ -22,6 +22,12 @@ jobs:
         uses: astral-sh/setup-uv@v5
         with:
           python-version: '3.13'
+
+      # uv.lock pins one commit of blackjax. Take the newest one here. The cache key
+      # below contains uv.lock, so a new commit also runs every notebook again.
+      - name: Update blackjax to its main branch
+        if: github.event_name != 'push'
+        run: uv lock --upgrade-package blackjax
 
       - name: Install dependencies
         run: uv sync --group book
@@ -41,7 +47,8 @@ jobs:
         env:
           BASE_URL: /${{ github.event.repository.name }}
         run: |
-          cd book && uv run jupyter book build --execute --html
+          # Without --strict, a notebook that fails is published with its traceback.
+          cd book && uv run jupyter book build --execute --html --strict
 
       - name: Publish to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4
